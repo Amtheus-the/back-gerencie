@@ -29,6 +29,9 @@ async function cadastrarEmpresa({
   nome, cnpj, cpf, logradouro, numero, bairro, municipio, uf, cep,
   codigoMunicipio, regimeTributario, inscricaoMunicipal, email,
   certificadoBase64, senhaCertificado,
+  // Simples Nacional (ME/EPP) e MEI emitem só pelo Ambiente Nacional desde 01/11/2026 (CGSN 191/2026).
+  // Os dois ambientes não podem ficar ligados juntos em produção.
+  nacional = ['1', '2', '4'].includes(String(regimeTributario)),
 }) {
   if (!MASTER_TOKEN) throw new Error('FOCUS_NFE_TOKEN (token mestre da conta) não configurado no .env');
 
@@ -45,7 +48,13 @@ async function cadastrarEmpresa({
     regime_tributario: regimeTributario,
     inscricao_municipal: inscricaoMunicipal,
     email,
-    habilita_nfse: true,
+    habilita_nfse: !nacional,
+    ...(nacional ? {
+      habilita_nfsen_producao: true,
+      // série própria p/ não colidir com a série 1 do portal (DPS já emitidas lá); começa do 1
+      serie_nfsen_producao: '900',
+      proximo_numero_nfsen_producao: '1',
+    } : {}),
     arquivo_certificado_base64: certificadoBase64,
     senha_certificado: senhaCertificado,
   };
@@ -173,7 +182,10 @@ function montarDpsNacional({ clinica, faturamento, tomador, descricao }) {
     ...(derivarNbs(cTribNac) ? { codigo_nbs: derivarNbs(cTribNac) } : {}),
     descricao_servico: String(descricao || '').slice(0, 1000),
     valor_servico: parseFloat(faturamento.valor),
-    ...(clinica.aliquotaIssqn != null ? { percentual_aliquota_relativa_municipio: parseFloat(clinica.aliquotaIssqn) } : {}),
+    // Alíquota do ISS NÃO pode ser informada para ME/EPP com ISS apurado pelo Simples (regime 1) nem para MEI —
+    // a prefeitura rejeita (a nota emitida no portal pela DALESS sai com "Alíquota Aplicada: -").
+    ...((opcaoSimples === 1 || (opcaoSimples === 3 && regime === '2')) && clinica.aliquotaIssqn != null
+      ? { percentual_aliquota_relativa_municipio: parseFloat(clinica.aliquotaIssqn) } : {}),
     tributacao_iss: 1,        // 1 = operação tributável
     tipo_retencao_iss: 1,     // 1 = ISS não retido
     // Grupo "totTrib" (Lei 12.741, tributos aproximados) é obrigatório no XML. ME/EPP e MEI NÃO podem usar o

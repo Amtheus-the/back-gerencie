@@ -94,16 +94,19 @@ async function run() {
       cep: (clinica.cep || '').replace(/\D/g, ''),
       codigoMunicipio,
       regimeTributario,
-      inscricaoMunicipal: clinica.inscricaoMunicipal,
+      inscricaoMunicipal: String(clinica.inscricaoMunicipal || '').replace(/\D/g, '') || undefined,
       email: clinica.email,
       certificadoBase64,
       senhaCertificado,
     });
 
+    // Simples/MEI → Ambiente Nacional (a chave por clínica faz o sistema usar /v2/nfsen)
+    const nacional = ['1', '2', '4'].includes(String(regimeTributario));
     await clinica.update({
       codigoMunicipioIbge: codigoMunicipio,
       regimeTributario,
       focusNfeToken: empresa.token_producao,
+      ...(nacional ? { nfseNacional: true } : {}),
     });
 
     console.log('✅ Empresa cadastrada com sucesso na Focus NFe!');
