@@ -288,6 +288,13 @@ const Clinica = sequelize.define('Clinica', {
     field: 'nfse_nacional',
     comment: 'true = emite pelo Ambiente Nacional (/v2/nfsen, layout DPS). Obrigatório p/ Simples Nacional desde 01/11/2026. Só ligar depois de ligar "Ambiente da NFSe Nacional" e desligar "NFSe" no painel da Focus.'
   },
+  nfseEnviaIm: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: true,
+    field: 'nfse_nacional_envia_im',
+    comment: 'NFS-e Nacional: false = não envia a Inscrição Municipal (município sem IM no CNC NFS-e rejeita a nota se ela for informada)'
+  },
   codigoTributacaoNacional: {
     type: DataTypes.STRING(8),
     allowNull: true,

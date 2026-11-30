@@ -160,7 +160,8 @@ function montarDpsNacional({ clinica, faturamento, tomador, descricao }) {
     data_competencia: competencia > hojeBR ? hojeBR : competencia,
     codigo_municipio_emissora: ibge,
     cnpj_prestador: documentoPrestador,
-    ...(clinica.inscricaoMunicipal ? { inscricao_municipal_prestador: String(clinica.inscricaoMunicipal).replace(/\D/g, '') } : {}),
+    // IM só quando o município a tem no CNC NFS-e (senão: "IM do prestador não deve ser informado")
+    ...(clinica.inscricaoMunicipal && clinica.nfseEnviaIm !== false ? { inscricao_municipal_prestador: String(clinica.inscricaoMunicipal).replace(/\D/g, '') } : {}),
     codigo_opcao_simples_nacional: opcaoSimples,
     ...(opcaoSimples === 3 ? { regime_tributario_simples_nacional: regime === '2' ? 2 : 1 } : {}),
     regime_especial_tributacao: 0,
