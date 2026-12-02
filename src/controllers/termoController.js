@@ -192,7 +192,8 @@ const clonar = async (req, res) => {
   try {
     const { id } = req.params;
     const { clinicaId } = req.user;
-    const original = await Termo.findByPk(id);
+    // só clona termo padrão do sistema (clinicaId nulo) ou da própria clínica
+    const original = await Termo.findOne({ where: { id, [Op.or]: [{ clinicaId: null }, { clinicaId }] } });
     if (!original) return res.status(404).json({ error: 'Termo não encontrado' });
     const clone = await Termo.create({
       titulo: `${original.titulo} (cópia)`,
@@ -216,7 +217,8 @@ const enviar = async (req, res) => {
     const paciente = await Paciente.findOne({ where: { id: pacienteId, clinica_id: clinicaId } });
     if (!paciente) return res.status(404).json({ error: 'Paciente não encontrado' });
 
-    const termo = await Termo.findByPk(termoId);
+    // só envia termo padrão do sistema ou da própria clínica (não o de outra clínica)
+    const termo = await Termo.findOne({ where: { id: termoId, [Op.or]: [{ clinicaId: null }, { clinicaId }] } });
     if (!termo) return res.status(404).json({ error: 'Termo não encontrado' });
 
     // Substituir variáveis no conteúdo
@@ -313,6 +315,23 @@ const listarDocumentos = async (req, res) => {
   }
 };
 
+// Link TEMPORÁRIO (15 min) do PDF de um documento assinado na nossa própria página (ex: anamnese assinada
+// com o dedo). Dado de saúde: não expõe o link direto do S3.
+const pdfDocumento = async (req, res) => {
+  try {
+    const { clinicaId } = req.user;
+    const doc = await DocumentoPaciente.findOne({ where: { id: req.params.id, clinicaId } });
+    if (!doc) return res.status(404).json({ error: 'Documento não encontrado' });
+    if (!doc.pdfPreenchidoUrl) return res.status(404).json({ error: 'Este documento ainda não tem PDF disponível.' });
+    const { getPresignedUrl, extractS3Key } = require('../config/s3');
+    const key = extractS3Key(doc.pdfPreenchidoUrl);
+    if (!key) return res.status(500).json({ error: 'Endereço do PDF inválido.' });
+    res.json({ url: getPresignedUrl(key, 900) });
+  } catch (e) {
+    res.status(500).json({ error: 'Erro ao gerar o link do PDF.' });
+  }
+};
+
 // Sincronizar status e buscar link de download de um documento via Autentique
 const sincronizarDocumento = async (req, res) => {
   try {
@@ -381,4 +400,4 @@ const sincronizarDocumento = async (req, res) => {
   }
 };
 
-module.exports = { listar, criar, atualizar, deletar, clonar, enviar, listarDocumentos, sincronizarDocumento, gerarPDF, gerarPDFComAssinatura, formatarCodigo, criarDocumentoAutentique };
+module.exports = { listar, criar, atualizar, deletar, clonar, enviar, listarDocumentos, pdfDocumento, sincronizarDocumento, gerarPDF, gerarPDFComAssinatura, formatarCodigo, criarDocumentoAutentique };
