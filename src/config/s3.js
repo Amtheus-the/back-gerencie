@@ -32,7 +32,9 @@ const extractS3Key = (url) => {
   if (!url) return null;
   try {
     const { pathname } = new URL(url);
-    return pathname.startsWith('/') ? pathname.slice(1) : pathname;
+    // pathname vem percent-encoded (ex.: "Protocolo%20inf"); a key real no S3 tem o caractere original
+    const key = pathname.startsWith('/') ? pathname.slice(1) : pathname;
+    try { return decodeURIComponent(key); } catch { return key; }
   } catch {
     return null;
   }
